@@ -17,13 +17,14 @@
 生成的安装脚本包含以下步骤：
 
 1. Root 权限检查
-2. Docker 二进制包解压安装到 `/usr/bin`
-3. Docker Compose 安装到 `/usr/local/bin`（可选）
-4. 清理已存在的 runc
-5. 创建 docker 用户组
-6. 生成 `/etc/docker/daemon.json` 配置（数据目录、日志限制、存储驱动）
-7. 配置 systemd 服务并启动
-8. 安装结果验证
+2. 检测已有 Docker、daemon 配置和 systemd 服务文件；发现任一项即退出
+3. 清理已存在的 runc
+4. Docker 二进制包解压安装到 `/usr/bin`
+5. Docker Compose 安装到 `/usr/local/bin`（可选）
+6. 创建 docker 用户组
+7. 生成 `/etc/docker/daemon.json` 配置（数据目录、日志限制）
+8. 配置 systemd 服务并启动
+9. 安装结果验证
 
 ## 技术栈
 
@@ -51,6 +52,10 @@ npm run build
 项目已配置为可直接部署到 Vercel，导入 GitHub 仓库后自动识别为 Next.js 项目。
 
 ## 使用方式
+
+**仅用于全新安装，不用于覆盖安装、升级或迁移。** 如果脚本找到 `docker` 或 `dockerd` 命令、`/etc/docker/daemon.json` 或 `/etc/systemd/system/docker.service`，会在写文件和修改服务之前退出。
+
+**Docker 29 及以上版本的磁盘配置：** 全新安装默认启用 containerd 镜像存储。脚本输入的自定义目录只设置 Docker 的 `data-root`，不会移动 containerd 默认使用的 `/var/lib/containerd`。使用独立数据盘时，请先为该目录规划容量。见 [Docker 官方文档](https://docs.docker.com/engine/storage/containerd/#disk-space)。
 
 1. 打开网站，选择需要安装的 Docker 版本
 2. 选择目标服务器的 CPU 架构（不确定可在服务器上执行 `uname -m` 查看）

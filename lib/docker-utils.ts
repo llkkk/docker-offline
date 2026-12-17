@@ -46,6 +46,10 @@ export function generateInstallScript(dockerVersion: string, arch: "x86_64" | "a
   const dockerFileName = `docker-${dockerVersion}.tgz`;
   const composeFileName = `docker-compose-linux-${archInfo.compose}`;
 
+  const containerdWarning = Number.parseInt(dockerVersion, 10) >= 29
+    ? '    echo_warn "Docker 29 及以上版本全新安装时，containerd 镜像存储默认使用独立目录 /var/lib/containerd；下方设置只改变 Docker 的 data-root。"\n'
+    : "";
+
   return `#!/bin/bash
 # ============================================
 # Docker 离线安装/卸载脚本
@@ -91,9 +95,24 @@ echo_error() {
 # ============================================
 
 install_docker() {
+    if command -v docker >/dev/null 2>&1 || command -v dockerd >/dev/null 2>&1; then
+        echo_error "检测到已安装的 Docker（docker 或 dockerd）。此脚本仅用于全新安装，未修改系统。"
+        exit 1
+    fi
+
+    if [ -e /etc/docker/daemon.json ] || [ -L /etc/docker/daemon.json ]; then
+        echo_error "检测到已有 /etc/docker/daemon.json。为避免覆盖 Docker 配置，已中止安装。"
+        exit 1
+    fi
+
+    if [ -e /etc/systemd/system/docker.service ] || [ -L /etc/systemd/system/docker.service ]; then
+        echo_error "检测到已有 /etc/systemd/system/docker.service。为避免覆盖服务配置，已中止安装。"
+        exit 1
+    fi
+
     echo_info "开始 Docker 离线安装..."
 
-    read -p "请输入 Docker 数据存储路径 [默认: /var/lib/docker]: " input_data_path
+${containerdWarning}    read -p "请输入 Docker 数据存储路径 [默认: /var/lib/docker]: " input_data_path
     if [ -n "$input_data_path" ]; then
         DOCKER_DATA_PATH="$input_data_path"
     fi
@@ -105,11 +124,6 @@ install_docker() {
         exit 1
     fi
     echo_info "找到 Docker 包: $DOCKER_PACKAGE"
-
-    if command -v docker >/dev/null 2>&1; then
-        echo_info "检测到已安装 Docker: $(docker --version)"
-        echo_info "将继续安装，覆盖现有版本..."
-    fi
 
     for runc_path in /usr/bin/runc /usr/local/bin/runc /sbin/runc /usr/sbin/runc /bin/runc; do
         if [ -e "$runc_path" ]; then
